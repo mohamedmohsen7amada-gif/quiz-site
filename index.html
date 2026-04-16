@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>منصة الاختبارات الدينية 🕌</title>
+    <style>
+        body { background: #0a0a0a; color: #fff; font-family: 'Segoe UI', sans-serif; text-align: center; margin: 0; padding: 20px; }
+        .box { max-width: 500px; margin: auto; background: #1a1a1a; padding: 25px; border-radius: 15px; border: 2px solid #edb932; box-shadow: 0 0 20px rgba(237,185,50,0.2); }
+        .hidden { display: none; }
+        input, button, textarea { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; box-sizing: border-box; }
+        input { background: #222; color: #fff; border: 1px solid #333; }
+        button { background: #edb932; color: #000; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #c99a28; transform: scale(1.02); }
+        #timer { font-size: 40px; color: #ff4b2b; font-weight: bold; margin-bottom: 20px; }
+        .q-card { text-align: right; background: #222; padding: 15px; border-radius: 10px; margin-bottom: 10px; border-right: 5px solid #edb932; }
+        .score-box { background: #edb932; color: #000; padding: 15px; border-radius: 10px; margin-top: 20px; font-weight: bold; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="box">
+        <h2>🕌 مرحباً بك في الاختبار الديني</h2>
+        <p id="status-msg">أدخل رقمك والكود السري للبدء</p>
+        <input type="text" id="phone" placeholder="رقم الموبايل">
+        <input type="password" id="entry-code" placeholder="كود التفعيل">
+        <button id="start-btn" onclick="login()">دخول الاختبار</button>
+        <div id="prev-score" class="score-box hidden"></div>
+    </div>
+
+    <div id="exam-screen" class="box hidden">
+        <div id="timer">07:00</div>
+        <div id="quiz-content"></div>
+        <button onclick="finishExam()">إرسال الإجابات</button>
+        <button style="background: #444; color: #fff;" onclick="showComplaint()">تقديم شكوى 📩</button>
+    </div>
+
+    <div id="complaint-screen" class="box hidden">
+        <h3>📩 إرسال شكوى أو مقترح</h3>
+        <textarea id="comp-text" rows="5" placeholder="اكتب رسالتك هنا..."></textarea>
+        <button onclick="submitComp()">إرسال</button>
+        <button onclick="hideComplaint()" style="background:#444; color:#fff;">رجوع</button>
+    </div>
+
+    <script>
+        const SECRET_CODE = "1234"; // الكود اللي هتديه لصحابك
+        let timeLeft = 420; 
+        let timerId;
+        
+        const questions = [
+            { q: "من هو الصحابي الذي كانت تسلم عليه الملائكة؟", options: ["عمر بن الخطاب", "عمران بن حصين", "عثمان بن عفان"], correct: 1 },
+            { q: "ما هي السورة التي تسمى 'بني النضير'؟", options: ["سورة الأحزاب", "سورة الحشر", "سورة الممتحنة"], correct: 1 },
+            { q: "من أول من كتب بالقلم؟", options: ["سيدنا إبراهيم", "سيدنا إدريس", "سيدنا آدم"], correct: 1 },
+            { q: "من الصحابي الذي استمعت الملائكة إليه وهو يتلو سورة البقرة؟", options: ["خالد بن الوليد", "أبو عبيدة بن الجراح", "أسيد بن حضير"], correct: 2 },
+            { q: "ما هي المدة التي نزل فيها القرآن الكريم؟", options: ["20 سنة", "23 سنة", "25 سنة"], correct: 1 },
+            { q: "كم عدد أبناء النبي ﷺ من الذكور؟", options: ["2", "3", "4"], correct: 1 },
+            { q: "من هو الصحابي الذي أعطاه الرسول مفتاح الكعبة؟", options: ["عثمان بن طلحة", "خالد بن الوليد", "عمر بن الخطاب"], correct: 0 }
+        ];
+
+        window.onload = function() {
+            if(localStorage.getItem('examDone')) {
+                document.getElementById('status-msg').innerText = "عفواً! لقد قمت بأداء الاختبار مسبقاً.";
+                document.getElementById('status-msg').style.color = "#ff4b2b";
+                document.getElementById('phone').classList.add('hidden');
+                document.getElementById('entry-code').classList.add('hidden');
+                document.getElementById('start-btn').classList.add('hidden');
+                
+                let score = localStorage.getItem('userScore');
+                document.getElementById('prev-score').innerText = "نتيجتك المسجلة: " + score + " من " + questions.length;
+                document.getElementById('prev-score').classList.remove('hidden');
+            }
+        };
+
+        function login() {
+            let code = document.getElementById('entry-code').value;
+            let phone = document.getElementById('phone').value;
+            if(code === SECRET_CODE && phone.length >= 10) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('exam-screen').classList.remove('hidden');
+                loadQuiz();
+                startTimer();
+            } else {
+                alert("بيانات خاطئة!");
+            }
+        }
+
+        function loadQuiz() {
+            let html = "";
+            questions.forEach((item, idx) => {
+                html += `<div class="q-card"><p>${idx+1}. ${item.q}</p>`;
+                item.options.forEach((opt, oIdx) => {
+                    html += `<label style="display:block; margin:5px 0;"><input type="radio" name="q${idx}" value="${oIdx}"> ${opt}</label>`;
+                });
+                html += `</div>`;
+            });
+            document.getElementById('quiz-content').innerHTML = html;
+        }
+
+        function startTimer() {
+            timerId = setInterval(() => {
+                let m = Math.floor(timeLeft / 60);
+                let s = timeLeft % 60;
+                document.getElementById('timer').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+                if(timeLeft <= 0) finishExam();
+                timeLeft--;
+            }, 1000);
+        }
+
+        function finishExam() {
+            clearInterval(timerId);
+            let score = 0;
+            questions.forEach((item, idx) => {
+                let selected = document.querySelector(`input[name="q${idx}"]:checked`);
+                if(selected && parseInt(selected.value) === item.correct) score++;
+            });
+            localStorage.setItem('examDone', 'true');
+            localStorage.setItem('userScore', score);
+            alert(`تم إرسال إجاباتك! نتيجتك هي: ${score} من ${questions.length}`);
+            location.reload();
+        }
+
+        function showComplaint() { document.getElementById('complaint-screen').classList.remove('hidden'); document.getElementById('exam-screen').classList.add('hidden'); }
+        function hideComplaint() { document.getElementById('complaint-screen').classList.add('hidden'); document.getElementById('exam-screen').classList.remove('hidden'); }
+        function submitComp() { alert("تم استلام رسالتك بنجاح!"); hideComplaint(); }
+    </script>
+</body>
+</html>
